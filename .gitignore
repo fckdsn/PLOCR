@@ -3,3 +3,13 @@ venv/
 __pycache__/
 *.pyc
 .env
+
+# Wgrane i przetworzone pliki (nie trzymamy ich w repo)
+web/uploads/source/*
+web/uploads/processed/*
+!web/uploads/.gitkeep
+!web/uploads/source/.gitkeep
+!web/uploads/processed/.gitkeep
+
+# Lokalne modele EasyOCR
+~/.EasyOCR/

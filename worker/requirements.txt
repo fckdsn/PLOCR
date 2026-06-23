@@ -1,0 +1,7 @@
+easyocr>=1.7.0
+PyMuPDF>=1.23.0
+Pillow>=10.0.0
+numpy>=1.24.0
+pymysql>=1.1.0
+# Skaner (Windows / WIA) - opcjonalnie, tylko dla opcji "ze skanera":
+pywin32>=306 ; platform_system == "Windows"
