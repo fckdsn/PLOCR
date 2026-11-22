@@ -19,8 +19,7 @@ if ($path === false || $base === false || strpos($path, $base) !== 0 || !is_file
     http_response_code(404); exit('Plik niedostepny');
 }
 
-$niceName = preg_replace('/[^A-Za-z0-9._-]/', '_',
-    $row['procedure_code'] . '_wyd_' . $row['wydanie']) . '.pdf';
+$niceName = download_filename($row['procedure_code'], $row['wydanie']);
 
 header('Content-Type: application/pdf');
 header('Content-Disposition: attachment; filename="' . $niceName . '"');

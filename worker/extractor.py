@@ -149,7 +149,7 @@ def _clean_edition(token: str):
     return None
 
 
-def extract_wydanie(text: str):
+def extract_edition(text: str):
     """Algorytm prosty i tolerancyjny:
     znajdz slowo WYDANIE -> wez tekst po nim -> usun ': ' itp. -> pierwszy token.
     """
@@ -223,7 +223,7 @@ def _bounds(bbox):
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def extract_wydanie_from_items(items):
+def extract_edition_from_items(items):
     """Odczyt wydania na podstawie UKLADU blokow OCR.
 
     Znajduje blok ze slowem WYDANIE i czyta wartosc w tym samym wierszu (na prawo)
@@ -304,7 +304,7 @@ def _parse_date(raw: str):
     return None
 
 
-def extract_data(text: str):
+def extract_effective_date(text: str):
     m = _DATE_LABEL_RE.search(text)
     if m:
         d = _parse_date(m.group(1))
@@ -322,19 +322,17 @@ def extract_data(text: str):
 # --------------------------------------------------------------------------
 def extract_all(text: str, items=None) -> dict:
     text = _normalize(text)
-    d = extract_data(text)
+    effective_date = extract_effective_date(text)
 
-    # Wydanie: najpierw analiza ukladu (ten sam wiersz co "WYDANIE"),
-    # potem analiza samego tekstu.
-    wyd = extract_wydanie_from_items(items) if items else None
-    if not wyd:
-        wyd = extract_wydanie(text)
+    edition = extract_edition_from_items(items) if items else None
+    if not edition:
+        edition = extract_edition(text)
 
     return {
         "code": extract_code(text),
         "title": extract_title(text),
-        "wydanie": wyd,
-        "data": d.isoformat() if d else None,
+        "edition": edition,
+        "effective_date": effective_date.isoformat() if effective_date else None,
     }
 
 

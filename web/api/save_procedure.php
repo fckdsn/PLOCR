@@ -10,29 +10,17 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $body = json_decode(file_get_contents('php://input'), true);
 if (!is_array($body)) $body = $_POST;
 
-$jobId   = (int)($body['job_id'] ?? 0);
-$code    = trim((string)($body['code'] ?? ''));
-$title   = trim((string)($body['title'] ?? ''));
-$wydanie = trim((string)($body['wydanie'] ?? ''));
-$data    = trim((string)($body['data'] ?? ''));  // '' lub 'YYYY-MM-DD'
-
-if ($jobId <= 0)       json_error('Brak job_id');
-if ($code === '')      json_error('Kod procedury jest wymagany');
-if ($title === '')     json_error('Tytul procedury jest wymagany');
-if ($wydanie === '')   $wydanie = 'I';
-
-// Walidacja daty (jezeli podana)
-$dataDb = null;
-if ($data !== '' && $data !== '-') {
-    $d = DateTime::createFromFormat('Y-m-d', $data);
-    if (!$d || $d->format('Y-m-d') !== $data) {
-        json_error('Data musi byc w formacie YYYY-MM-DD (lub pusta)');
-    }
-    $dataDb = $data;
+$validated = validate_save_request(is_array($body) ? $body : []);
+if (!$validated['ok']) {
+    json_error($validated['error']);
 }
 
-$code = strtoupper($code);
-$rank = wydanie_to_rank($wydanie);
+$jobId = $validated['job_id'];
+$code = $validated['code'];
+$title = $validated['title'];
+$edition = $validated['edition'];
+$rank = $validated['edition_rank'];
+$dataDb = $validated['effective_date'];
 
 $pdo = db();
 
@@ -47,9 +35,9 @@ if (!$job['processed_file_path']) json_error('Zadanie nie ma gotowego pliku PDF'
 $chk = $pdo->prepare(
     'SELECT id FROM procedures WHERE procedure_code = ? AND wydanie = ?'
 );
-$chk->execute([$code, strtoupper($wydanie)]);
+$chk->execute([$code, $edition]);
 if ($chk->fetch()) {
-    json_error("Procedura $code, wydanie $wydanie juz istnieje.", 409);
+    json_error("Procedura $code, wydanie $edition juz istnieje.", 409);
 }
 
 try {
@@ -62,7 +50,7 @@ try {
          VALUES (?, ?, ?, ?, ?, 1, ?, ?)'
     );
     $ins->execute([
-        $code, $title, strtoupper($wydanie), $rank, $dataDb,
+        $code, $title, $edition, $rank, $dataDb,
         $job['processed_file_path'], $job['original_filename'],
     ]);
     $procId = (int)$pdo->lastInsertId();

@@ -1,5 +1,6 @@
 <?php
-// Wspolne narzedzia: polaczenie PDO, odpowiedzi JSON, logika wydania/aktywnosci.
+// Database connection and HTTP helpers. Business rules live in domain.php.
+require_once __DIR__ . '/domain.php';
 
 function app_config(): array
 {
@@ -63,35 +64,6 @@ function json_error(string $msg, int $code = 400): void
     json_response(['ok' => false, 'error' => $msg], $code);
 }
 
-// --- Wydanie: zamiana "I/II/III..." (lub liczby) na wartosc liczbowa ---
-function wydanie_to_rank(?string $w): int
-{
-    if ($w === null) return 1;
-    $w = strtoupper(trim($w));
-    if ($w === '') return 1;
-    if (ctype_digit($w)) return (int)$w;
-
-    $map = ['I' => 1, 'V' => 5, 'X' => 10, 'L' => 50,
-            'C' => 100, 'D' => 500, 'M' => 1000];
-    // walidacja: tylko znaki rzymskie
-    if (!preg_match('/^[IVXLCDM]+$/', $w)) return 1;
-
-    $total = 0; $prev = 0;
-    for ($i = strlen($w) - 1; $i >= 0; $i--) {
-        $val = $map[$w[$i]];
-        if ($val < $prev) $total -= $val; else { $total += $val; $prev = $val; }
-    }
-    return $total > 0 ? $total : 1;
-}
-
-/**
- * Przelicza, ktora procedura o danym kodzie jest aktywna.
- * Regula: aktywna jest procedura o NAJWYZSZYM wydaniu, ktorej data
- * obowiazywania juz nadeszla (data <= dzis) lub nie ma daty.
- * Procedury z data w przyszlosci czekaja (nieaktywne) - dzieki temu
- * dodanie wydania II z przyszla data nie wylacza od razu wydania I.
- * Pozostale procedury tego kodu staja sie nieaktywne.
- */
 function recompute_active(PDO $pdo, string $code): void
 {
     $stmt = $pdo->prepare(
@@ -100,36 +72,22 @@ function recompute_active(PDO $pdo, string $code): void
     );
     $stmt->execute([$code]);
     $rows = $stmt->fetchAll();
-    if (!$rows) return;
-
-    $today = date('Y-m-d');
-    $activeId = null;
-    $bestRank = -1;
-    foreach ($rows as $r) {
-        $eligible = ($r['data_obowiazywania'] === null)
-                  || ($r['data_obowiazywania'] <= $today);
-        if ($eligible && (int)$r['wydanie_rank'] > $bestRank) {
-            $bestRank = (int)$r['wydanie_rank'];
-            $activeId = (int)$r['id'];
-        }
+    if (!$rows) {
+        return;
     }
 
-    // Jezeli zadna nie jest jeszcze "wymagalna", aktywuj najwyzsze wydanie.
-    if ($activeId === null) {
-        foreach ($rows as $r) {
-            if ((int)$r['wydanie_rank'] > $bestRank) {
-                $bestRank = (int)$r['wydanie_rank'];
-                $activeId = (int)$r['id'];
-            }
-        }
+    $mapped = [];
+    foreach ($rows as $row) {
+        $mapped[] = [
+            'id' => (int)$row['id'],
+            'edition_rank' => (int)$row['wydanie_rank'],
+            'effective_date' => $row['data_obowiazywania'],
+            'manual_locked' => (int)($row['active_manual'] ?? 0) === 1,
+        ];
     }
 
-    $upd = $pdo->prepare('UPDATE procedures SET is_active = ? WHERE id = ?');
-    foreach ($rows as $r) {
-        // Procedury z recznym ustawieniem statusu - nie nadpisuj.
-        if ((int)($r['active_manual'] ?? 0) === 1) {
-            continue;
-        }
-        $upd->execute([((int)$r['id'] === $activeId) ? 1 : 0, (int)$r['id']]);
+    $update = $pdo->prepare('UPDATE procedures SET is_active = ? WHERE id = ?');
+    foreach (active_flag_updates($mapped, date('Y-m-d')) as $change) {
+        $update->execute([$change['is_active'], $change['id']]);
     }
 }

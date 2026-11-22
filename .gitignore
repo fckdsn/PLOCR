@@ -3,8 +3,30 @@ venv/
 __pycache__/
 *.pyc
 .env
+.env.*
+!.env.example
+/config.local.json
+
+# Testy pozostaja lokalnie; repozytorium zawiera aplikacje.
+/tests/
+/pytest.ini
+/requirements-dev.txt
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Lokalne ustawienia i przykladowe dokumenty w katalogu glownym.
+/.vscode/
+/README*
+/*.pdf
+/*.jpg
+/*.jpeg
+/*.png
 
 # Wgrane i przetworzone pliki (nie trzymamy ich w repo)
+web/uploads/*
+!web/uploads/source/
+!web/uploads/processed/
 web/uploads/source/*
 web/uploads/processed/*
 !web/uploads/.gitkeep

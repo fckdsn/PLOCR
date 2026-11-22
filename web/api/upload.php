@@ -29,17 +29,19 @@ if ($source === 'pdf') {
 
     $f = $_FILES['file'];
     $ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
-    $allowed = ['pdf', 'png', 'jpg', 'jpeg', 'bmp', 'tiff'];
-    if (!in_array($ext, $allowed, true)) {
-        json_error('Dozwolone pliki: ' . implode(', ', $allowed));
+    if (!is_allowed_upload_extension($ext)) {
+        json_error('Dozwolone pliki: ' . implode(', ', ALLOWED_UPLOAD_EXTENSIONS));
     }
-    if ($f['size'] > 50 * 1024 * 1024) {
+    if (upload_is_too_large((int)$f['size'])) {
         json_error('Plik za duzy (max 50 MB)');
     }
 
     $originalName = $f['name'];
-    $safe = preg_replace('/[^A-Za-z0-9._-]/', '_', pathinfo($f['name'], PATHINFO_FILENAME));
-    $stored = $safe . '_' . date('YmdHis') . '_' . substr(bin2hex(random_bytes(4)), 0, 6) . '.' . $ext;
+    $stored = storage_filename(
+        $f['name'],
+        date('YmdHis'),
+        substr(bin2hex(random_bytes(4)), 0, 6)
+    );
     $dest = $sourceDir . '/' . $stored;
 
     if (!move_uploaded_file($f['tmp_name'], $dest)) {

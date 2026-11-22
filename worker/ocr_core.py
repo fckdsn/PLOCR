@@ -76,7 +76,7 @@ def _bbox_bounds(bbox):
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def _recover_wydanie(img: Image.Image, texts: list):
+def _recover_edition(img: Image.Image, texts: list):
     """Pricelowe doczytanie wartosci WYDANIE (cienka cyfra "I" gubiona przez OCR).
 
     Znajduje blok ze slowem WYDANIE, wycina waski pasek NA PRAWO w tym samym
@@ -85,16 +85,16 @@ def _recover_wydanie(img: Image.Image, texts: list):
     odczytal go z ukladu.
     """
     try:
-        wyd = next((t for t in texts if re.search(r"WYD", t["text"], re.IGNORECASE)), None)
-        if not wyd:
+        edition_block = next((t for t in texts if re.search(r"WYD", t["text"], re.IGNORECASE)), None)
+        if not edition_block:
             return
 
         # jezeli wartosc jest juz w bloku WYDANIE (np. "WYDANIE: I") - nic nie rob
-        tail = re.sub(r".*WYD\w*\s*[:.\-;]?\s*", "", wyd["text"], flags=re.IGNORECASE)
+        tail = re.sub(r".*WYD\w*\s*[:.\-;]?\s*", "", edition_block["text"], flags=re.IGNORECASE)
         if tail.strip():
             return
 
-        x0, y0, x1, y1 = _bbox_bounds(wyd["bbox"])
+        x0, y0, x1, y1 = _bbox_bounds(edition_block["bbox"])
         h = max(1.0, y1 - y0)
         W, H = img.size
         cx0 = int(max(0, x1))
@@ -209,7 +209,7 @@ def process_to_searchable_pdf(source_path: str, output_path: str):
         tmp_pdf = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False).name
         img.save(tmp_pdf, "PDF", resolution=150.0)
         texts = _ocr_image(img)
-        _recover_wydanie(img, texts)
+        _recover_edition(img, texts)
         _collect(1, texts)
         doc = fitz.open(tmp_pdf)
         _add_invisible_text(doc, [{"page": 1, "texts": texts}])
@@ -234,7 +234,7 @@ def process_to_searchable_pdf(source_path: str, output_path: str):
             pix = doc[page_num].get_pixmap(matrix=mat)
             img = Image.open(io.BytesIO(pix.tobytes("png")))
             texts = _ocr_image(img)
-            _recover_wydanie(img, texts)
+            _recover_edition(img, texts)
             _collect(page_num + 1, texts)
             page_results.append({"page": page_num + 1, "texts": texts})
         _add_invisible_text(doc, page_results)
