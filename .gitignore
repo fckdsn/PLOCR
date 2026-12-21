@@ -7,10 +7,7 @@ __pycache__/
 !.env.example
 /config.local.json
 
-# Testy pozostaja lokalnie; repozytorium zawiera aplikacje.
-/tests/
-/pytest.ini
-/requirements-dev.txt
+# Lokalne wyniki testow
 .pytest_cache/
 .coverage
 htmlcov/
